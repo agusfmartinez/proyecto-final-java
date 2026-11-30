@@ -1,6 +1,7 @@
 // Direcciones de la API
 const URL_API = "http://localhost:8080/empleados";
 const URL_ROLES = "http://localhost:8080/roles";
+const URL_LICENCIAS = "http://localhost:8080/licencias";
 
 // Elementos de la página
 const lista = document.getElementById("lista");
@@ -113,6 +114,7 @@ function mostrarEmpleados() {
         <p>${e.email}</p>
         <div class="acciones">
           <button onclick="editarEmpleado(${e.id})">Editar</button>
+          <button class="secundario" onclick="verLicencias(${e.id})">Licencias</button>
           <button class="peligro" onclick="eliminarEmpleado(${e.id})">Eliminar</button>
         </div>
       </article>
@@ -170,6 +172,7 @@ formulario.addEventListener("submit", function (evento) {
       mostrarMensaje("Empleado guardado.", false);
       limpiarFormulario();
       cargarEmpleados();
+      cargarSelectsLicencias();
     })
     .catch(error => mostrarMensaje(error.message, true));
 });
@@ -194,6 +197,7 @@ function eliminarEmpleado(id) {
         limpiarFormulario();
       }
       cargarEmpleados();
+      cargarSelectsLicencias();
     })
     .catch(error => mostrarMensaje(error.message, true));
 }
@@ -225,6 +229,153 @@ function limpiarFormulario() {
 
 botonCancelar.addEventListener("click", limpiarFormulario);
 
+// ===============================================================
+// LICENCIAS
+// ===============================================================
+const formularioLicencia = document.getElementById("formulario-licencia");
+const licenciaEmpleado = document.getElementById("licencia-empleado");
+const licenciaTipo = document.getElementById("licencia-tipo");
+const licenciaDesde = document.getElementById("licencia-desde");
+const licenciaHasta = document.getElementById("licencia-hasta");
+const licenciaMotivo = document.getElementById("licencia-motivo");
+const filtroLicencias = document.getElementById("filtro-licencias");
+const tablaLicencias = document.getElementById("tabla-licencias");
+const seccionLicencias = document.getElementById("seccion-licencias");
+
+// La API manda las fechas como "2026-12-01"; en pantalla se muestran 01/12/2026
+function formatearFecha(fecha) {
+  const [anio, mes, dia] = fecha.split("-");
+  return dia + "/" + mes + "/" + anio;
+}
+
+// ---------------------------------------------------------------
+// Selects de empleados del formulario y del filtro.
+// Se pide la lista completa aparte: el listado de arriba puede
+// estar filtrado por apellido o rol y no traer a todos.
+// ---------------------------------------------------------------
+function cargarSelectsLicencias() {
+  fetch(URL_API)
+    .then(leerRespuesta)
+    .then(response => response.json())
+    .then(todos => {
+      // Se guarda lo elegido para no perderlo al recargar las opciones
+      const elegidoFormulario = licenciaEmpleado.value;
+      const elegidoFiltro = filtroLicencias.value;
+
+      let opcionesFormulario = `<option value="">Elegir...</option>`;
+      let opcionesFiltro = `<option value="">Todos</option>`;
+
+      todos.forEach(e => {
+        const opcion = `<option value="${e.id}">${e.nombreCompleto} (legajo ${e.legajo})</option>`;
+        opcionesFormulario += opcion;
+        opcionesFiltro += opcion;
+      });
+
+      licenciaEmpleado.innerHTML = opcionesFormulario;
+      filtroLicencias.innerHTML = opcionesFiltro;
+
+      // Si el empleado elegido ya no existe, el select queda en la primera opción
+      licenciaEmpleado.value = elegidoFormulario;
+      filtroLicencias.value = elegidoFiltro;
+      if (licenciaEmpleado.value !== elegidoFormulario) licenciaEmpleado.value = "";
+      if (filtroLicencias.value !== elegidoFiltro) filtroLicencias.value = "";
+
+      cargarLicencias();
+    })
+    .catch(error => mostrarMensaje(error.message, true));
+}
+
+// ---------------------------------------------------------------
+// GET licencias: todas, o las de un empleado
+// (GET /licencias o GET /empleados/{id}/licencias)
+// ---------------------------------------------------------------
+function cargarLicencias() {
+  let url = URL_LICENCIAS;
+
+  if (filtroLicencias.value !== "") {
+    url = URL_API + "/" + filtroLicencias.value + "/licencias";
+  }
+
+  fetch(url)
+    .then(leerRespuesta)
+    .then(response => response.json())
+    .then(mostrarLicencias)
+    .catch(error => mostrarMensaje(error.message, true));
+}
+
+function mostrarLicencias(licencias) {
+  if (licencias.length === 0) {
+    tablaLicencias.innerHTML = `<tr><td colspan="6">No hay licencias para mostrar.</td></tr>`;
+    return;
+  }
+
+  let html = "";
+
+  licencias.forEach(l => {
+    html += `
+      <tr>
+        <td>${l.empleado}</td>
+        <td><span class="etiqueta ${l.tipo.toLowerCase()}">${l.tipo}</span></td>
+        <td>${formatearFecha(l.fechaDesde)}</td>
+        <td>${formatearFecha(l.fechaHasta)}</td>
+        <td>${l.dias}</td>
+        <td>${l.motivo ? l.motivo : "-"}</td>
+      </tr>
+    `;
+  });
+
+  tablaLicencias.innerHTML = html;
+}
+
+filtroLicencias.addEventListener("change", cargarLicencias);
+
+// Botón "Licencias" de cada tarjeta: filtra la tabla por ese empleado,
+// lo deja elegido en el formulario y baja hasta la sección
+function verLicencias(id) {
+  filtroLicencias.value = id;
+  licenciaEmpleado.value = id;
+  cargarLicencias();
+  seccionLicencias.scrollIntoView({ behavior: "smooth" });
+}
+
+// ---------------------------------------------------------------
+// POST licencia
+// Los campos vacíos se mandan como null: así la API responde
+// su 400 con un mensaje claro ("Hay que indicar ...").
+// ---------------------------------------------------------------
+formularioLicencia.addEventListener("submit", function (evento) {
+  evento.preventDefault();
+
+  const licencia = {
+    empleadoId: licenciaEmpleado.value === "" ? null : Number(licenciaEmpleado.value),
+    tipo: licenciaTipo.value === "" ? null : licenciaTipo.value,
+    fechaDesde: licenciaDesde.value === "" ? null : licenciaDesde.value,
+    fechaHasta: licenciaHasta.value === "" ? null : licenciaHasta.value,
+    motivo: licenciaMotivo.value.trim() === "" ? null : licenciaMotivo.value.trim()
+  };
+
+  fetch(URL_LICENCIAS, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(licencia)
+  })
+    .then(leerRespuesta)
+    .then(response => response.json())
+    .then(creada => {
+      mostrarMensaje("Licencia guardada (" + creada.dias + " días).", false);
+      // Se deja elegido el empleado para cargarle otra si hace falta
+      licenciaTipo.value = "";
+      licenciaDesde.value = "";
+      licenciaHasta.value = "";
+      licenciaMotivo.value = "";
+      cargarLicencias();
+    })
+    .catch(error => mostrarMensaje(error.message, true));
+});
+
 // Carga inicial
 cargarRoles();
 cargarEmpleados();
+cargarSelectsLicencias();

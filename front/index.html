@@ -66,6 +66,68 @@
 
       <div id="lista" class="lista"></div>
     </section>
+
+    <section id="seccion-licencias" class="seccion-licencias">
+      <div class="panel">
+        <h2>Nueva licencia</h2>
+
+        <form id="formulario-licencia" novalidate>
+          <label>Empleado
+            <select id="licencia-empleado"></select>
+          </label>
+
+          <!-- Los tipos son fijos (enum TipoLicencia en la API) -->
+          <label>Tipo
+            <select id="licencia-tipo">
+              <option value="">Elegir...</option>
+              <option value="VACACIONES">Vacaciones</option>
+              <option value="ENFERMEDAD">Enfermedad</option>
+              <option value="ESTUDIO">Estudio</option>
+            </select>
+          </label>
+
+          <label>Desde
+            <input type="date" id="licencia-desde">
+          </label>
+
+          <label>Hasta
+            <input type="date" id="licencia-hasta">
+          </label>
+
+          <label class="ancho-completo">Motivo (opcional)
+            <input type="text" id="licencia-motivo" maxlength="255">
+          </label>
+
+          <div class="botones">
+            <button type="submit">Guardar licencia</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="encabezado-lista">
+        <h2>Licencias</h2>
+
+        <label class="filtro">Ver licencias de
+          <select id="filtro-licencias"></select>
+        </label>
+      </div>
+
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Empleado</th>
+              <th>Tipo</th>
+              <th>Desde</th>
+              <th>Hasta</th>
+              <th>Días</th>
+              <th>Motivo</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-licencias"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <script src="script.js"></script>
