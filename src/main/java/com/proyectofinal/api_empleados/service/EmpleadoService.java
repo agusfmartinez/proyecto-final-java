@@ -7,11 +7,13 @@ import org.springframework.stereotype.Service;
 import com.proyectofinal.api_empleados.dto.CantidadPorRol;
 import com.proyectofinal.api_empleados.dto.EmpleadoConRol;
 import com.proyectofinal.api_empleados.exception.EmpleadoDuplicadoException;
+import com.proyectofinal.api_empleados.exception.EmpleadoEnUsoException;
 import com.proyectofinal.api_empleados.exception.EmpleadoNoEncontradoException;
 import com.proyectofinal.api_empleados.exception.RolNoEncontradoException;
 import com.proyectofinal.api_empleados.model.Empleado;
 import com.proyectofinal.api_empleados.model.Rol;
 import com.proyectofinal.api_empleados.repository.EmpleadoRepository;
+import com.proyectofinal.api_empleados.repository.LicenciaRepository;
 import com.proyectofinal.api_empleados.repository.RolRepository;
 import com.proyectofinal.api_empleados.util.Validador;
 
@@ -20,10 +22,15 @@ public class EmpleadoService {
 
     private final EmpleadoRepository empleadoRepository;
     private final RolRepository rolRepository;
+    // Repository y no LicenciaService: LicenciaService ya usa EmpleadoService,
+    // y que se usen mutuamente sería una dependencia circular.
+    private final LicenciaRepository licenciaRepository;
 
-    public EmpleadoService(EmpleadoRepository empleadoRepository, RolRepository rolRepository) {
+    public EmpleadoService(EmpleadoRepository empleadoRepository, RolRepository rolRepository,
+            LicenciaRepository licenciaRepository) {
         this.empleadoRepository = empleadoRepository;
         this.rolRepository = rolRepository;
+        this.licenciaRepository = licenciaRepository;
     }
 
     public List<Empleado> listarTodos() {
@@ -91,10 +98,15 @@ public class EmpleadoService {
     }
 
     public void eliminar(int id) {
-        if (!empleadoRepository.existsById(id)) {
-            throw new EmpleadoNoEncontradoException(id);
+        // 404 si no existe
+        Empleado empleado = obtenerPorId(id);
+
+        // 409 si tiene licencias: la base no lo dejaría borrar (FOREIGN KEY)
+        if (licenciaRepository.existsByEmpleadoId(id)) {
+            throw new EmpleadoEnUsoException("No se puede eliminar a " + empleado.getNombreCompleto()
+                    + " porque tiene licencias cargadas.");
         }
-        empleadoRepository.deleteById(id);
+        empleadoRepository.delete(empleado);
     }
 
     // El JSON trae "rol": { "id": 2 }. Buscamos el Rol real en la base.

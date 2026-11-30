@@ -37,6 +37,12 @@ public class GlobalExceptionHandler {
         return armarRespuesta(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    // El empleado tiene licencias y no se puede borrar: 409
+    @ExceptionHandler(EmpleadoEnUsoException.class)
+    public ResponseEntity<Map<String, String>> manejarEmpleadoEnUso(EmpleadoEnUsoException e) {
+        return armarRespuesta(HttpStatus.CONFLICT, e.getMessage());
+    }
+
     // La licencia pedida por ID no existe: 404
     @ExceptionHandler(LicenciaNoEncontradaException.class)
     public ResponseEntity<Map<String, String>> manejarLicenciaNoEncontrada(LicenciaNoEncontradaException e) {
