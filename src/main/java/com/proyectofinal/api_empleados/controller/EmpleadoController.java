@@ -16,17 +16,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.proyectofinal.api_empleados.dto.CantidadPorRol;
 import com.proyectofinal.api_empleados.dto.EmpleadoConRol;
+import com.proyectofinal.api_empleados.dto.LicenciaResponse;
 import com.proyectofinal.api_empleados.model.Empleado;
 import com.proyectofinal.api_empleados.service.EmpleadoService;
+import com.proyectofinal.api_empleados.service.LicenciaService;
 
 @RestController
 @RequestMapping("/empleados")
 public class EmpleadoController {
 
     private final EmpleadoService empleadoService;
+    private final LicenciaService licenciaService;
 
-    public EmpleadoController(EmpleadoService empleadoService) {
+    public EmpleadoController(EmpleadoService empleadoService, LicenciaService licenciaService) {
         this.empleadoService = empleadoService;
+        this.licenciaService = licenciaService;
     }
 
     @GetMapping
@@ -61,6 +65,12 @@ public class EmpleadoController {
     @GetMapping("/cantidad-por-rol")
     public List<CantidadPorRol> contarPorRol() {
         return empleadoService.contarPorRol();
+    }
+
+    // GET /empleados/3/licencias: las licencias de un empleado (404 si no existe)
+    @GetMapping("/{id}/licencias")
+    public List<LicenciaResponse> listarLicencias(@PathVariable int id) {
+        return licenciaService.listarPorEmpleado(id);
     }
 
     @PostMapping
