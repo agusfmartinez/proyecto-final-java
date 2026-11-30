@@ -1,5 +1,6 @@
 package com.proyectofinal.api_empleados.util;
 
+import com.proyectofinal.api_empleados.dto.LicenciaRequest;
 import com.proyectofinal.api_empleados.model.Empleado;
 
 public class Validador {
@@ -9,6 +10,21 @@ public class Validador {
         validarNombre(empleado.getNombre());
         validarApellido(empleado.getApellido());
         validarCuil(empleado.getCuil());
+    }
+
+    public static void validarLicencia(LicenciaRequest licencia) {
+        if (licencia.getEmpleadoId() == null) {
+            throw new IllegalArgumentException("Hay que indicar el empleado.");
+        }
+        if (licencia.getTipo() == null) {
+            throw new IllegalArgumentException("Hay que indicar el tipo de licencia.");
+        }
+        if (licencia.getFechaDesde() == null || licencia.getFechaHasta() == null) {
+            throw new IllegalArgumentException("Hay que indicar la fecha desde y la fecha hasta.");
+        }
+        if (licencia.getFechaHasta().isBefore(licencia.getFechaDesde())) {
+            throw new IllegalArgumentException("La fecha hasta no puede ser anterior a la fecha desde.");
+        }
     }
 
     public static void validarLegajo(int legajo) {
