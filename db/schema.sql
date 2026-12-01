@@ -37,3 +37,8 @@ CREATE TABLE usuario (
 );
 
 INSERT INTO rol (nombre) VALUES ('Desarrollador'), ('Analista'), ('RRHH'), ('Gerente');
+
+-- Usuario administrador para probar: admin@mail.com / admin123
+-- (la contraseña va como hash BCrypt; desde la API solo se crean usuarios USER)
+INSERT INTO usuario (email, password, rol) VALUES
+    ('admin@mail.com', '$2a$10$0Qo6EUIU8BoaaBJuUWWRXeJ9sTGKs7Bkc7xV.j2qFBLT0LaziLPLq', 'ADMIN');

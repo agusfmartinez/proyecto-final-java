@@ -6,10 +6,12 @@ import java.util.Date;
 import javax.crypto.SecretKey;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import com.proyectofinal.api_empleados.model.Usuario;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
@@ -39,5 +41,26 @@ public class JwtService {
                 .expiration(vencimiento)                   // hasta cuándo vale
                 .signWith(clave)                           // firma: nadie puede modificarlo sin la clave
                 .compact();                                // arma el texto final xxxxx.yyyyy.zzzzz
+    }
+
+    // Devuelve el email (subject) del token.
+    // Si la firma no coincide o el token venció, jjwt lanza JwtException.
+    public String extraerEmail(String token) {
+        return leerClaims(token).getSubject();
+    }
+
+    // Válido = es de ese usuario y no venció (la firma ya se verificó al leerlo)
+    public boolean esTokenValido(String token, UserDetails usuario) {
+        Claims claims = leerClaims(token);
+        return claims.getSubject().equals(usuario.getUsername())
+                && claims.getExpiration().after(new Date());
+    }
+
+    private Claims leerClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(clave)          // verifica la firma con nuestra clave
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
     }
 }
