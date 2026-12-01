@@ -1,5 +1,6 @@
 package com.proyectofinal.api_empleados.util;
 
+import com.proyectofinal.api_empleados.dto.AuthRequest;
 import com.proyectofinal.api_empleados.dto.LicenciaRequest;
 import com.proyectofinal.api_empleados.model.Empleado;
 
@@ -24,6 +25,18 @@ public class Validador {
         }
         if (licencia.getFechaHasta().isBefore(licencia.getFechaDesde())) {
             throw new IllegalArgumentException("La fecha hasta no puede ser anterior a la fecha desde.");
+        }
+    }
+
+    public static void validarCredenciales(AuthRequest credenciales) {
+        String email = credenciales.getEmail();
+        // algo@algo.algo, sin espacios
+        if (email == null || !email.trim().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
+            throw new IllegalArgumentException("El email no tiene un formato válido.");
+        }
+        String password = credenciales.getPassword();
+        if (password == null || password.length() < 6) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos 6 caracteres.");
         }
     }
 

@@ -55,6 +55,12 @@ public class GlobalExceptionHandler {
         return armarRespuesta(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    // Email ya registrado: 409
+    @ExceptionHandler(UsuarioDuplicadoException.class)
+    public ResponseEntity<Map<String, String>> manejarUsuarioDuplicado(UsuarioDuplicadoException e) {
+        return armarRespuesta(HttpStatus.CONFLICT, e.getMessage());
+    }
+
     // El JSON no se pudo convertir: tipo de licencia inexistente, fecha con
     // formato inválido, texto donde va un número, etc. Spring ya respondía 400,
     // pero con su propio formato; así queda igual que el resto: {"error": ...}
