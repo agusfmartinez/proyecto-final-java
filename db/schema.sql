@@ -27,4 +27,13 @@ CREATE TABLE licencia (
     FOREIGN KEY (empleado_id) REFERENCES empleado(id)
 );
 
+-- Usuarios que se loguean en la API (no confundir con empleado).
+-- password guarda el hash BCrypt, nunca la contraseña en texto plano.
+CREATE TABLE usuario (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    rol ENUM('USER', 'ADMIN') NOT NULL
+);
+
 INSERT INTO rol (nombre) VALUES ('Desarrollador'), ('Analista'), ('RRHH'), ('Gerente');
