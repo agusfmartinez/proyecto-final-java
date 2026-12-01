@@ -61,6 +61,12 @@ public class GlobalExceptionHandler {
         return armarRespuesta(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    // Login con email o contraseña incorrectos: 401
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    public ResponseEntity<Map<String, String>> manejarCredencialesInvalidas(CredencialesInvalidasException e) {
+        return armarRespuesta(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
     // El JSON no se pudo convertir: tipo de licencia inexistente, fecha con
     // formato inválido, texto donde va un número, etc. Spring ya respondía 400,
     // pero con su propio formato; así queda igual que el resto: {"error": ...}

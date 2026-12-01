@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.proyectofinal.api_empleados.dto.AuthRequest;
+import com.proyectofinal.api_empleados.dto.LoginResponse;
 import com.proyectofinal.api_empleados.model.Usuario;
 import com.proyectofinal.api_empleados.service.AuthService;
 
@@ -32,5 +33,11 @@ public class AuthController {
                 "mensaje", "Usuario registrado.",
                 "email", usuario.getEmail(),
                 "rol", usuario.getRol().name()));
+    }
+
+    // POST /auth/login: 200 con el token (o 400 / 401)
+    @PostMapping("/login")
+    public LoginResponse login(@RequestBody AuthRequest request) {
+        return authService.login(request);
     }
 }
