@@ -9,12 +9,37 @@
 <body>
   <header>
     <h1>Empleados</h1>
+
+    <!-- Sesión: se muestra el login o el usuario actual según
+         las clases "logueado" / "admin" que el script pone en <body> -->
+    <div class="sesion">
+      <form id="form-login" class="form-login solo-anonimo" novalidate>
+        <input type="email" id="login-email" placeholder="Email" autocomplete="username">
+        <input type="password" id="login-password" placeholder="Contraseña" autocomplete="current-password">
+        <button type="submit">Ingresar</button>
+        <button type="button" id="btn-registrarse" class="secundario">Crear cuenta</button>
+      </form>
+
+      <div class="usuario-actual solo-logueado">
+        <span id="usuario-actual"></span>
+        <button type="button" id="btn-logout" class="secundario">Cerrar sesión</button>
+      </div>
+    </div>
   </header>
 
   <main>
     <p id="mensaje" class="mensaje" hidden></p>
 
-    <section class="panel">
+    <p class="aviso solo-anonimo">
+      Estás viendo el listado como visitante. Iniciá sesión para ver y cargar licencias.
+      Para crear, editar o borrar empleados hace falta un usuario administrador.
+    </p>
+    <p class="aviso solo-user">
+      Tu usuario puede ver y cargar licencias. Para crear, editar o borrar empleados
+      hace falta un usuario administrador.
+    </p>
+
+    <section class="panel solo-admin">
       <h2 id="titulo-formulario">Nuevo empleado</h2>
 
       <!-- novalidate: desactiva las validaciones del navegador para que
@@ -67,7 +92,7 @@
       <div id="lista" class="lista"></div>
     </section>
 
-    <section id="seccion-licencias" class="seccion-licencias">
+    <section id="seccion-licencias" class="seccion-licencias solo-logueado">
       <div class="panel">
         <h2>Nueva licencia</h2>
 

@@ -2,6 +2,34 @@
 const URL_API = "http://localhost:8080/empleados";
 const URL_ROLES = "http://localhost:8080/roles";
 const URL_LICENCIAS = "http://localhost:8080/licencias";
+const URL_AUTH = "http://localhost:8080/auth";
+
+// ---------------------------------------------------------------
+// Sesión: { token, email, rol } guardada en localStorage para que
+// sobreviva a recargar la página. null = no hay nadie logueado.
+// ---------------------------------------------------------------
+let sesion = leerSesion();
+
+function leerSesion() {
+  try {
+    return JSON.parse(localStorage.getItem("sesion"));
+  } catch (e) {
+    return null;
+  }
+}
+
+// Headers para los fetch protegidos: agrega "Authorization: Bearer <token>"
+// si hay sesión, y "Content-Type" si se manda un cuerpo JSON.
+function armarHeaders(conJson) {
+  const headers = {};
+  if (conJson) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (sesion) {
+    headers["Authorization"] = "Bearer " + sesion.token;
+  }
+  return headers;
+}
 
 // Elementos de la página
 const lista = document.getElementById("lista");
@@ -35,6 +63,12 @@ function mostrarMensaje(texto, esError) {
 // Por eso se revisa response.ok. Nuestra API responde los errores como
 // JSON { "error": "mensaje" }: se lee ese campo y se lanza para que lo tome catch.
 function leerRespuesta(response) {
+  // 401 estando logueado = el token venció (dura 1 hora) o ya no sirve:
+  // se cierra la sesión para que el usuario vuelva a ingresar
+  if (response.status === 401 && sesion) {
+    cerrarSesion();
+    throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
+  }
   if (!response.ok) {
     return response.json()
       .catch(() => ({ error: "Error " + response.status }))
@@ -113,9 +147,9 @@ function mostrarEmpleados() {
         <p>CUIL: ${e.cuil}</p>
         <p>${e.email}</p>
         <div class="acciones">
-          <button onclick="editarEmpleado(${e.id})">Editar</button>
-          <button class="secundario" onclick="verLicencias(${e.id})">Licencias</button>
-          <button class="peligro" onclick="eliminarEmpleado(${e.id})">Eliminar</button>
+          <button class="solo-admin" onclick="editarEmpleado(${e.id})">Editar</button>
+          <button class="secundario solo-logueado" onclick="verLicencias(${e.id})">Licencias</button>
+          <button class="peligro solo-admin" onclick="eliminarEmpleado(${e.id})">Eliminar</button>
         </div>
       </article>
     `;
@@ -162,9 +196,7 @@ formulario.addEventListener("submit", function (evento) {
 
   fetch(url, {
     method: metodo,
-    headers: {
-      "Content-Type": "application/json"
-    },
+    headers: armarHeaders(true),
     body: JSON.stringify(empleado)
   })
     .then(leerRespuesta)
@@ -188,7 +220,7 @@ function eliminarEmpleado(id) {
     return;
   }
 
-  fetch(URL_API + "/" + id, { method: "DELETE" })
+  fetch(URL_API + "/" + id, { method: "DELETE", headers: armarHeaders(false) })
     .then(leerRespuesta)
     .then(() => {
       mostrarMensaje("Empleado eliminado.", false);
@@ -280,7 +312,10 @@ function cargarSelectsLicencias() {
       if (licenciaEmpleado.value !== elegidoFormulario) licenciaEmpleado.value = "";
       if (filtroLicencias.value !== elegidoFiltro) filtroLicencias.value = "";
 
-      cargarLicencias();
+      // Las licencias piden login: sin sesión no se consultan
+      if (sesion) {
+        cargarLicencias();
+      }
     })
     .catch(error => mostrarMensaje(error.message, true));
 }
@@ -296,7 +331,7 @@ function cargarLicencias() {
     url = URL_API + "/" + filtroLicencias.value + "/licencias";
   }
 
-  fetch(url)
+  fetch(url, { headers: armarHeaders(false) })
     .then(leerRespuesta)
     .then(response => response.json())
     .then(mostrarLicencias)
@@ -356,9 +391,7 @@ formularioLicencia.addEventListener("submit", function (evento) {
 
   fetch(URL_LICENCIAS, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
+    headers: armarHeaders(true),
     body: JSON.stringify(licencia)
   })
     .then(leerRespuesta)
@@ -375,7 +408,101 @@ formularioLicencia.addEventListener("submit", function (evento) {
     .catch(error => mostrarMensaje(error.message, true));
 });
 
+// ===============================================================
+// LOGIN / REGISTRO / CERRAR SESIÓN
+// ===============================================================
+const formLogin = document.getElementById("form-login");
+const loginEmail = document.getElementById("login-email");
+const loginPassword = document.getElementById("login-password");
+const botonRegistrarse = document.getElementById("btn-registrarse");
+const botonLogout = document.getElementById("btn-logout");
+const usuarioActual = document.getElementById("usuario-actual");
+
+// Pone o saca las clases "logueado" y "admin" en <body>.
+// El CSS usa esas clases para mostrar u ocultar (.solo-admin, .solo-logueado, ...).
+// Ocultar botones es comodidad: la seguridad real la hace la API (401 / 403).
+function actualizarVistaSesion() {
+  const logueado = sesion !== null;
+  const esAdmin = logueado && sesion.rol === "ADMIN";
+
+  document.body.classList.toggle("logueado", logueado);
+  document.body.classList.toggle("admin", esAdmin);
+  usuarioActual.textContent = logueado ? sesion.email + " (" + sesion.rol + ")" : "";
+
+  if (!esAdmin) {
+    limpiarFormulario();
+  }
+  if (logueado) {
+    cargarLicencias();
+  } else {
+    tablaLicencias.innerHTML = "";
+  }
+}
+
+function guardarSesion(datos) {
+  sesion = datos;
+  try {
+    localStorage.setItem("sesion", JSON.stringify(datos));
+  } catch (e) {
+    // Si el navegador no deja guardar, la sesión dura hasta recargar la página
+  }
+  actualizarVistaSesion();
+}
+
+function cerrarSesion() {
+  sesion = null;
+  try {
+    localStorage.removeItem("sesion");
+  } catch (e) {
+    // nada que hacer
+  }
+  actualizarVistaSesion();
+}
+
+// POST /auth/login → { token, email, rol }
+function iniciarSesion(email, password) {
+  fetch(URL_AUTH + "/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email, password: password })
+  })
+    .then(leerRespuesta)
+    .then(response => response.json())
+    .then(datos => {
+      guardarSesion(datos);
+      formLogin.reset();
+      mostrarMensaje("Sesión iniciada como " + datos.email + ".", false);
+    })
+    .catch(error => mostrarMensaje(error.message, true));
+}
+
+formLogin.addEventListener("submit", function (evento) {
+  evento.preventDefault();
+  iniciarSesion(loginEmail.value, loginPassword.value);
+});
+
+// POST /auth/register y, si sale bien, login automático con los mismos datos
+botonRegistrarse.addEventListener("click", function () {
+  const email = loginEmail.value;
+  const password = loginPassword.value;
+
+  fetch(URL_AUTH + "/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email, password: password })
+  })
+    .then(leerRespuesta)
+    .then(() => iniciarSesion(email, password))
+    .catch(error => mostrarMensaje(error.message, true));
+});
+
+botonLogout.addEventListener("click", function () {
+  cerrarSesion();
+  mostrarMensaje("Sesión cerrada.", false);
+});
+
 // Carga inicial
+actualizarVistaSesion();
 cargarRoles();
 cargarEmpleados();
 cargarSelectsLicencias();
