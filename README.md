@@ -31,6 +31,8 @@ proyecto-final-java/
 │   ├── index.html
 │   ├── styles.css
 │   └── script.js
+├── postman/
+│   └── api-empleados.postman_collection.json # Pruebas de todos los endpoints
 └── src/main/java/com/proyectofinal/api_empleados/
     ├── ApiEmpleadosApplication.java    # Clase principal
     ├── config/
@@ -132,6 +134,15 @@ Desde el front se puede:
 - ver los empleados en tarjetas, buscar por apellido y filtrar por rol (sin iniciar sesión),
 - cargar licencias y verlas en una tabla, todas o las de un empleado (botón **Licencias** de cada tarjeta) — requiere sesión,
 - crear, editar y eliminar empleados — requiere sesión con un usuario `ADMIN`.
+
+### Pruebas con Postman
+
+`postman/api-empleados.postman_collection.json` tiene pruebas de todos los endpoints, con casos exitosos y de error (400, 401, 403, 404, 409). Cada request verifica el código de respuesta con tests.
+
+1. En Postman: **Import** → elegir el archivo.
+2. Con la API en ejecución, abrir la colección → **Run collection** (correrla completa y en orden).
+
+La carpeta **Auth** registra un usuario con email al azar, inicia sesión con él y con el admin, y guarda los tokens en variables de la colección (`tokenUser`, `tokenAdmin`). El resto de los requests usa el token del admin, salvo los de **Seguridad**, que prueban sin token, con token `USER`, con un token inválido y con un token alterado. Los empleados de prueba usan legajo y CUIL al azar o se borran al final, así que la colección se puede correr varias veces. La URL base es la variable `base` (`http://localhost:8080`).
 
 El front solo muestra los formularios y botones que el usuario puede usar. La sesión (token, email y rol) se guarda en el `localStorage` del navegador, así que se mantiene al recargar la página; si el token vence, el front cierra la sesión y lo avisa.
 

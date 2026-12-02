@@ -1,0 +1,738 @@
+{
+  "info": {
+    "name": "API Empleados",
+    "description": "Pruebas de la API. Correr en orden (Run collection). La carpeta Auth hace login como admin (admin@mail.com / admin123, sembrado en schema.sql) y guarda {{tokenAdmin}}: toda la colección lo manda como Bearer token salvo los requests de Seguridad, que prueban sin token o con token USER.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{tokenAdmin}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "base", "value": "http://localhost:8080" },
+    { "key": "empleadoId", "value": "" },
+    { "key": "tokenAdmin", "value": "" },
+    { "key": "tokenUser", "value": "" },
+    { "key": "tokenAlterado", "value": "" },
+    { "key": "legajoEmp", "value": "" },
+    { "key": "cuilEmp", "value": "" },
+    { "key": "legajoLibre", "value": "" },
+    { "key": "cuilLibre", "value": "" },
+    { "key": "emailUsuario", "value": "" },
+    { "key": "licEmpleadoId", "value": "" },
+    { "key": "legajoLic", "value": "" },
+    { "key": "cuilLic", "value": "" },
+    { "key": "licenciaId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Roles",
+      "item": [
+        {
+          "name": "Listar roles (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/roles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve una lista', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "El registro usa un email al azar para poder correr la colección varias veces.",
+      "item": [
+        {
+          "name": "Registrar usuario (201)",
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "pm.collectionVariables.set('emailUsuario', 'usuario' + _.random(10000, 99999) + '@mail.com');"
+            ] } },
+            { "listen": "test", "script": { "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('Rol USER', () => pm.expect(body.rol).to.eql('USER'));",
+              "pm.test('No devuelve la contraseña', () => pm.expect(body).to.not.have.property('password'));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/register",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailUsuario}}\",\n  \"password\": \"secreto123\"\n}" }
+          }
+        },
+        {
+          "name": "Registrar email repetido (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/register",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailUsuario}}\",\n  \"password\": \"otraclave\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+          ] } }]
+        },
+        {
+          "name": "Registrar email inválido (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/register",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"no-es-un-email\",\n  \"password\": \"secreto123\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+          ] } }]
+        },
+        {
+          "name": "Registrar contraseña corta (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/register",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"corta@mail.com\",\n  \"password\": \"123\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+          ] } }]
+        },
+        {
+          "name": "Login (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailUsuario}}\",\n  \"password\": \"secreto123\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "const body = pm.response.json();",
+            "pm.test('Trae token', () => pm.expect(body.token).to.be.a('string'));",
+            "pm.collectionVariables.set('tokenUser', body.token);"
+          ] } }]
+        },
+        {
+          "name": "Login contraseña incorrecta (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailUsuario}}\",\n  \"password\": \"incorrecta\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+          ] } }]
+        },
+        {
+          "name": "Login email inexistente (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"noexiste@mail.com\",\n  \"password\": \"secreto123\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+          ] } }]
+        },
+        {
+          "name": "Login sin contraseña (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailUsuario}}\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+          ] } }]
+        },
+        {
+          "name": "Login admin (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@mail.com\",\n  \"password\": \"admin123\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "const body = pm.response.json();",
+            "pm.test('Rol ADMIN', () => pm.expect(body.rol).to.eql('ADMIN'));",
+            "pm.collectionVariables.set('tokenAdmin', body.token);"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Seguridad",
+      "description": "Reglas de acceso: sin token (401), con token USER (403 en empleados, 200 en licencias), con token inválido o alterado (401) y con token ADMIN (pasa la seguridad).",
+      "item": [
+        {
+          "name": "GET empleados sin token (200, público)",
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{base}}/empleados" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "POST empleado sin token (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": { "mode": "raw", "raw": "{\n  \"legajo\": 9999,\n  \"nombre\": \"Sin\",\n  \"apellido\": \"Token\",\n  \"cuil\": \"20999999995\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+          ] } }]
+        },
+        {
+          "name": "POST empleado con token USER (403)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenUser}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": { "mode": "raw", "raw": "{\n  \"legajo\": 9999,\n  \"nombre\": \"Sin\",\n  \"apellido\": \"Permiso\",\n  \"cuil\": \"20999999995\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+          ] } }]
+        },
+        {
+          "name": "DELETE empleado con token USER (403)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenUser}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{base}}/empleados/99999"
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+          ] } }]
+        },
+        {
+          "name": "GET licencias sin token (401)",
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{base}}/licencias" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+          ] } }]
+        },
+        {
+          "name": "GET licencias con token USER (200)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenUser}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{base}}/licencias"
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "GET licencias con token inválido (401)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "esto-no-es-un-token", "type": "string" }] },
+            "method": "GET",
+            "url": "{{base}}/licencias"
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+          ] } }]
+        },
+        {
+          "name": "DELETE empleado con token alterado (401)",
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "// Toma el token USER y cambia el payload para hacerse pasar por el admin.",
+              "// La firma queda la original, así que ya no coincide con el contenido.",
+              "const [header, payload, firma] = pm.collectionVariables.get('tokenUser').split('.');",
+              "const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');",
+              "const claims = JSON.parse(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)));",
+              "claims.sub = 'admin@mail.com';",
+              "claims.rol = 'ADMIN';",
+              "const nuevo = btoa(JSON.stringify(claims)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+              "pm.collectionVariables.set('tokenAlterado', header + '.' + nuevo + '.' + firma);"
+            ] } },
+            { "listen": "test", "script": { "exec": [
+              "// Si la API aceptara el token daría 404 (como admin, id inexistente).",
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+            ] } }
+          ],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenAlterado}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{base}}/empleados/99999"
+          }
+        },
+        {
+          "name": "DELETE inexistente con token ADMIN (404)",
+          "request": { "method": "DELETE", "url": "{{base}}/empleados/99999" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "// El admin pasa la seguridad: el error ya es del negocio (no existe).",
+            "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Empleados - casos exitosos",
+      "item": [
+        {
+          "name": "Crear empleado (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legajo\": {{legajoEmp}},\n  \"nombre\": \"Ana\",\n  \"apellido\": \"Gomez\",\n  \"cuil\": \"{{cuilEmp}}\",\n  \"rol\": { \"id\": 1 }\n}"
+            }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "// Legajo y CUIL al azar: la colección no choca con empleados que ya estén en la base.",
+              "pm.collectionVariables.set('legajoEmp', _.random(10000, 49999));",
+              "pm.collectionVariables.set('cuilEmp', '27' + _.random(10000000, 99999999) + '0');"
+            ] } },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Email generado', () => pm.expect(body.email).to.eql('agomez@mail.com'));",
+                  "pm.collectionVariables.set('empleadoId', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar empleados (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/empleados"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener empleado por id (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/empleados/{{empleadoId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar empleado (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados/{{empleadoId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legajo\": {{legajoEmp}},\n  \"nombre\": \"Ana Maria\",\n  \"apellido\": \"Gomez\",\n  \"cuil\": \"{{cuilEmp}}\",\n  \"rol\": { \"id\": 2 }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol cambiado', () => pm.expect(pm.response.json().rol.id).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Empleados - errores",
+      "item": [
+        {
+          "name": "CUIL inválido (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legajo\": 1002,\n  \"nombre\": \"Juan\",\n  \"apellido\": \"Perez\",\n  \"cuil\": \"123\",\n  \"rol\": { \"id\": 1 }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('400 Bad Request', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nombre vacío (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legajo\": 1002,\n  \"nombre\": \"\",\n  \"apellido\": \"Perez\",\n  \"cuil\": \"20123456789\",\n  \"rol\": { \"id\": 1 }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('400 Bad Request', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rol inexistente (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legajo\": {{legajoLibre}},\n  \"nombre\": \"Juan\",\n  \"apellido\": \"Perez\",\n  \"cuil\": \"{{cuilLibre}}\",\n  \"rol\": { \"id\": 999 }\n}"
+            }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "// Legajo y CUIL libres: si chocaran con otro empleado, la API respondería 409 antes de revisar el rol.",
+              "pm.collectionVariables.set('legajoLibre', _.random(100000, 199999));",
+              "pm.collectionVariables.set('cuilLibre', '20' + _.random(10000000, 99999999) + '1');"
+            ] } },
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('400 Bad Request', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Legajo duplicado (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": { "mode": "raw", "raw": "{\n  \"legajo\": {{legajoEmp}},\n  \"nombre\": \"Otra\",\n  \"apellido\": \"Persona\",\n  \"cuil\": \"{{cuilLibre}}\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('409 Conflict', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "CUIL duplicado (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": { "mode": "raw", "raw": "{\n  \"legajo\": {{legajoLibre}},\n  \"nombre\": \"Otra\",\n  \"apellido\": \"Persona\",\n  \"cuil\": \"{{cuilEmp}}\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('409 Conflict', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "Empleado inexistente (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/empleados/99999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('404 Not Found', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar inexistente (404)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados/99999",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legajo\": 1002,\n  \"nombre\": \"Juan\",\n  \"apellido\": \"Perez\",\n  \"cuil\": \"20123456789\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('404 Not Found', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Empleados - consultas",
+      "item": [
+        {
+          "name": "Buscar por apellido (200)",
+          "request": { "method": "GET", "url": "{{base}}/empleados?apellido=gom" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.test('Todos contienen gom', () => pm.response.json().forEach(e => pm.expect(e.apellido.toLowerCase()).to.include('gom')));"
+          ] } }]
+        },
+        {
+          "name": "Buscar apellido sin resultados (200 vacío)",
+          "request": { "method": "GET", "url": "{{base}}/empleados?apellido=zzzz" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.test('Lista vacía', () => pm.expect(pm.response.json()).to.eql([]));"
+          ] } }]
+        },
+        {
+          "name": "Filtrar por rol (200)",
+          "request": { "method": "GET", "url": "{{base}}/empleados/rol/Analista" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.test('Todos son Analista', () => pm.response.json().forEach(e => pm.expect(e.rol.nombre).to.eql('Analista')));"
+          ] } }]
+        },
+        {
+          "name": "Listar con rol - DTO (200)",
+          "request": { "method": "GET", "url": "{{base}}/empleados/con-rol" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.test('Rol es texto y hay nombreCompleto', () => pm.response.json().forEach(e => { pm.expect(e.rol).to.be.a('string'); pm.expect(e.nombreCompleto).to.include(', '); }));"
+          ] } }]
+        },
+        {
+          "name": "Cantidad por rol - DTO (200)",
+          "request": { "method": "GET", "url": "{{base}}/empleados/cantidad-por-rol" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.test('Cada item tiene rol y cantidad', () => pm.response.json().forEach(e => { pm.expect(e.rol).to.be.a('string'); pm.expect(e.cantidad).to.be.a('number'); }));"
+          ] } }]
+        },
+        {
+          "name": "Filtrar por rol inexistente (200 vacío)",
+          "request": { "method": "GET", "url": "{{base}}/empleados/rol/Astronauta" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.test('Lista vacía', () => pm.expect(pm.response.json()).to.eql([]));"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Licencias",
+      "description": "Usa un empleado propio (legajo y CUIL al azar) para poder correr la colección varias veces.",
+      "item": [
+        {
+          "name": "Crear empleado para licencias (201)",
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "pm.collectionVariables.set('legajoLic', _.random(50000, 99999));",
+              "pm.collectionVariables.set('cuilLic', '20' + _.random(10000000, 99999999) + '5');"
+            ] } },
+            { "listen": "test", "script": { "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('licEmpleadoId', pm.response.json().id);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/empleados",
+            "body": { "mode": "raw", "raw": "{\n  \"legajo\": {{legajoLic}},\n  \"nombre\": \"Lucia\",\n  \"apellido\": \"Licencias\",\n  \"cuil\": \"{{cuilLic}}\",\n  \"rol\": { \"id\": 1 }\n}" }
+          }
+        },
+        {
+          "name": "Listar licencias (200)",
+          "request": { "method": "GET", "url": "{{base}}/licencias" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "Crear licencia (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/licencias",
+            "body": { "mode": "raw", "raw": "{\n  \"empleadoId\": {{licEmpleadoId}},\n  \"tipo\": \"VACACIONES\",\n  \"fechaDesde\": \"2026-12-01\",\n  \"fechaHasta\": \"2026-12-10\",\n  \"motivo\": \"Vacaciones de verano\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201 Created', () => pm.response.to.have.status(201));",
+            "const body = pm.response.json();",
+            "pm.test('Calcula 10 días', () => pm.expect(body.dias).to.eql(10));",
+            "pm.collectionVariables.set('licenciaId', body.id);"
+          ] } }]
+        },
+        {
+          "name": "Obtener licencia por ID (200)",
+          "request": { "method": "GET", "url": "{{base}}/licencias/{{licenciaId}}" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "Licencias del empleado (200)",
+          "request": { "method": "GET", "url": "{{base}}/empleados/{{licEmpleadoId}}/licencias" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.test('Tiene 1 licencia', () => pm.expect(pm.response.json().length).to.eql(1));"
+          ] } }]
+        },
+        {
+          "name": "Licencia superpuesta (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/licencias",
+            "body": { "mode": "raw", "raw": "{\n  \"empleadoId\": {{licEmpleadoId}},\n  \"tipo\": \"ESTUDIO\",\n  \"fechaDesde\": \"2026-12-10\",\n  \"fechaHasta\": \"2026-12-12\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+          ] } }]
+        },
+        {
+          "name": "Fechas invertidas (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/licencias",
+            "body": { "mode": "raw", "raw": "{\n  \"empleadoId\": {{licEmpleadoId}},\n  \"tipo\": \"ESTUDIO\",\n  \"fechaDesde\": \"2026-12-20\",\n  \"fechaHasta\": \"2026-12-15\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+          ] } }]
+        },
+        {
+          "name": "Falta el tipo (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/licencias",
+            "body": { "mode": "raw", "raw": "{\n  \"empleadoId\": {{licEmpleadoId}},\n  \"fechaDesde\": \"2026-12-20\",\n  \"fechaHasta\": \"2026-12-21\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+          ] } }]
+        },
+        {
+          "name": "Tipo inexistente (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/licencias",
+            "body": { "mode": "raw", "raw": "{\n  \"empleadoId\": {{licEmpleadoId}},\n  \"tipo\": \"FERIADO\",\n  \"fechaDesde\": \"2026-12-20\",\n  \"fechaHasta\": \"2026-12-21\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+            "pm.test('Mensaje JSON propio', () => pm.expect(pm.response.json().error).to.include('formato inválido'));"
+          ] } }]
+        },
+        {
+          "name": "Empleado inexistente (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base}}/licencias",
+            "body": { "mode": "raw", "raw": "{\n  \"empleadoId\": 99999,\n  \"tipo\": \"ESTUDIO\",\n  \"fechaDesde\": \"2026-12-20\",\n  \"fechaHasta\": \"2026-12-21\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+          ] } }]
+        },
+        {
+          "name": "Licencia inexistente (404)",
+          "request": { "method": "GET", "url": "{{base}}/licencias/99999" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+          ] } }]
+        },
+        {
+          "name": "Licencias de empleado inexistente (404)",
+          "request": { "method": "GET", "url": "{{base}}/empleados/99999/licencias" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+          ] } }]
+        },
+        {
+          "name": "Eliminar empleado con licencias (409)",
+          "request": { "method": "DELETE", "url": "{{base}}/empleados/{{licEmpleadoId}}" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+            "pm.test('Explica el motivo', () => pm.expect(pm.response.json().error).to.include('licencias'));"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Empleados - borrar",
+      "item": [
+        {
+          "name": "Eliminar empleado (204)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base}}/empleados/{{empleadoId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('204 No Content', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar otra vez (404)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base}}/empleados/{{empleadoId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('404 Not Found', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
